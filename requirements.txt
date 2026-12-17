@@ -1,0 +1,5 @@
+# Zero-dependency runtime: zcdp_exact.py uses only Python's standard library `math`.
+# Dependencies below are only for running the symbolic/50-digit verification suite:
+numpy>=1.24
+sympy>=1.12
+mpmath>=1.3
