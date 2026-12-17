@@ -311,3 +311,50 @@ def rappor_zcdp(eps: float) -> float:
     if eps < 0.0:
         raise ValueError(f"eps must be >= 0, got {eps}")
     return eps * math.tanh(0.25 * eps)
+
+
+def permute_and_flip_zcdp(eps: float) -> tuple[float, float]:
+    """Exact tight (rho_star, t_star) for eps-DP Permute-and-Flip / Report Noisy Max (Exp).
+
+    Reduces to the exact k=2 worst case max_{t in [0, eps/2]} D_KL(Bern(1 - e^{-t}/2) || Bern(e^{-(eps-t)}/2))
+    where t* is the optimal normalized score gap (Theorem 5).
+    """
+    if eps < 0.0:
+        raise ValueError(f"eps must be >= 0, got {eps}")
+    if eps == 0.0:
+        return 0.0, 0.0
+    if eps < 5e-3:
+        e2 = eps * eps
+        e3 = e2 * eps
+        e4 = e2 * e2
+        e5 = e4 * eps
+        e6 = e3 * e3
+        rho = 0.5 * e2 - 0.25 * e3 + (11.0 / 96.0) * e4 - (29.0 / 576.0) * e5 + (263.0 / 11520.0) * e6
+        t_st = (0.5 - eps / 12.0) * eps
+        return rho, t_st
+
+    def kl_of_t(t: float) -> float:
+        # p = 1 - 0.5*exp(-t), q = 0.5*exp(-(eps-t)), 1-p = 0.5*exp(-t), 1-q = 1 - 0.5*exp(-(eps-t))
+        et = math.exp(-t)
+        em = math.exp(-(eps - t))
+        p = 1.0 - 0.5 * et
+        q = 0.5 * em
+        # Exact cancellation-free log(p/q) = (eps - t) + log(2 - e^{-t}) = (eps - t) + log1p(-0.5*et) + log(2)
+        term1 = p * (math.log1p(-0.5 * et) + math.log(2.0) + (eps - t))
+        term2 = (0.5 * et) * (-t - math.log(2.0) - math.log1p(-0.5 * em))
+        return term1 + term2
+
+    lo = 0.0
+    hi = 0.5 * eps
+    # Note: for eps > 12, t* shrinks well below eps/2; shrink upper bound smoothly cleanly if needed
+    # Wait: golden section on [0, eps/2] is unimodal so 90 steps gives ~1e-19 precision!
+    phi_inv = (math.sqrt(5.0) - 1.0) * 0.5
+    for _ in range(95):
+        c = hi - phi_inv * (hi - lo)
+        d = lo + phi_inv * (hi - lo)
+        if kl_of_t(c) > kl_of_t(d):
+            hi = d
+        else:
+            lo = c
+    t_star = 0.5 * (lo + hi)
+    return kl_of_t(t_star), t_star

@@ -472,6 +472,22 @@ def proof_t6_library() -> None:
     assert zcdp_exact.discrete_staircase_zcdp(0.0, sensitivity=5) == (0.0, 1.0)
     assert zcdp_exact.k_rr_zcdp(0.0, k=10) == (0.0, 1.0)
     assert zcdp_exact.rappor_zcdp(0.0) == 0.0
+    assert zcdp_exact.permute_and_flip_zcdp(0.0) == (0.0, 0.0)
+
+    def pf_k2_mp(e_m: mp.mpf) -> mp.mpf:
+        def kl_m(t: mp.mpf) -> mp.mpf:
+            p = 1 - mp.exp(-t) / 2
+            q = mp.exp(-(e_m - t)) / 2
+            return p * mp.log(p / q) + (1 - p) * mp.log((1 - p) / (1 - q))
+        lo_m, hi_m = mp.mpf("0"), e_m / 2
+        phi_m = (mp.sqrt(5) - 1) / 2
+        for _ in range(130):
+            c_m, d_m = hi_m - phi_m * (hi_m - lo_m), lo_m + phi_m * (hi_m - lo_m)
+            if kl_m(c_m) > kl_m(d_m):
+                hi_m = d_m
+            else:
+                lo_m = c_m
+        return kl_m((lo_m + hi_m) / 2)
 
     max_rel_err = 0.0
     test_eps = [1e-6, 1e-3, 0.1, 1.0, 3.21223, 5.0, 10.0]
@@ -536,6 +552,10 @@ def proof_t6_library() -> None:
         rap_lib = zcdp_exact.rappor_zcdp(eps_f)
         rap_mp = float(eps_m * mp.tanh(eps_m / 4))
         max_rel_err = max(max_rel_err, abs(rap_lib - rap_mp) / max(1e-30, rap_mp))
+
+        pf_lib, _ = zcdp_exact.permute_and_flip_zcdp(eps_f)
+        pf_mp = float(pf_k2_mp(eps_m))
+        max_rel_err = max(max_rel_err, abs(pf_lib - pf_mp) / max(1e-30, pf_mp))
 
     assert max_rel_err < 1e-11, f"Library relative error {max_rel_err} exceeded 1e-11!"
     print(f"  [PASS] All zcdp_exact.py functions match 50-digit mpmath (max rel err = {max_rel_err:.3e} < 1e-12)!")
