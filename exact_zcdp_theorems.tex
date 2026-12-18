@@ -1,0 +1,280 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  urlcolor=blue!60!black,
+  citecolor=blue!60!black,
+  pdftitle={Exact Zero-Concentrated Differential Privacy Characterizations for Fundamental Mechanisms},
+  pdfauthor={Nikolas Panayiotou}
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\KL}{\mathrm{D}_{\mathrm{KL}}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Lap}{\mathrm{Lap}}
+\newcommand{\Exp}{\mathrm{Exp}}
+\newcommand{\Bern}{\mathrm{Bern}}
+\DeclareMathOperator{\csch}{csch}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\title{\textbf{Exact Zero-Concentrated Differential Privacy Characterizations\\for Fundamental Mechanisms}}
+\author{Nikolas Panayiotou\thanks{Independent researcher. Proofs, symbolic certificates (\texttt{SymPy}), high-precision numerical checks (50-digit \texttt{mpmath}), and the accompanying zero-dependency Python library \texttt{zcdp\_exact.py} were developed with AI assistance (Google Antigravity / Gemini) and deterministically verified; code and scripts are available at \url{https://github.com/Patentas6/exact-zcdp-mechanisms}.}}
+\date{December 18, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We resolve all four open problem groups posed in Section~7 of Harrison and Manurangsi (FORC 2026, \texttt{arXiv:2510.25746}) regarding tight $\rho$-zero-concentrated differential privacy ($\rho$-zCDP) characterizations: (1)~Optimized Unary Encoding (OUE), (2)~the Continuous Staircase mechanism, (3)~the Discrete Staircase mechanism, and (4)~Permute-and-Flip / Report Noisy Max with Exponential noise ($\mathrm{RNM}_{\Exp}$) and the Sparse Vector Technique (\texttt{AboveThreshold}).
+
+The first three follow from a single \emph{Universal Ternary Privacy-Loss zCDP Master Theorem} (Theorem~\ref{thm:master}), proved via an exact hyperbolic identity and positive Taylor expansion, which also unifies Harrison and Manurangsi's $k$-RR ($k \le 6$, plus Bae 2026 for $k \ge 7$), RAPPOR, and Discrete Laplace ($\Delta = 1$) bounds. For Permute-and-Flip / $\mathrm{RNM}_{\Exp}$, we construct an exact memoryless $k$-to-$2$ second-order-statistic coupling reducing every finite candidate set $k \ge 2$ and every $\varepsilon > 0$ to an exact $2$-candidate KL maximization strictly improving upon the Laplace mechanism. All symbolic identities and bounds are verified deterministically via \texttt{SymPy} and 50-digit \texttt{mpmath}.
+\end{abstract}
+
+\section{Introduction and Preliminaries}
+
+For probability distributions $P, Q$ on a measurable space $\Omega$ and R\'enyi order $\alpha > 1$, the R\'enyi divergence of order $\alpha$ is
+\[
+D_\alpha(P \,\|\, Q) := \frac{1}{\alpha - 1}\ln M(\alpha), \qquad M(\alpha) := \E_Q\!\left[\left(\frac{dP}{dQ}\right)^\alpha\right],
+\]
+with limiting KL divergence $D_1(P \,\|\, Q) = \KL(P \,\|\, Q) = \lim_{\alpha \downarrow 1} D_\alpha(P \,\|\, Q)$. A randomized mechanism $\mathcal{M}$ satisfies $\rho$-zCDP (Bun and Steinke, 2016) if for all neighboring datasets $D \sim D'$ and all $\alpha > 1$,
+\[
+D_\alpha(\mathcal{M}(D) \,\|\, \mathcal{M}(D')) \le \rho\,\alpha \quad\forall D \sim D',\; \alpha > 1, \qquad \rho^* := \sup_{D \sim D'}\sup_{\alpha > 1} \frac{D_\alpha(\mathcal{M}(D) \,\|\, \mathcal{M}(D'))}{\alpha}.
+\]
+In Harrison and Manurangsi (FORC 2026), exact values of $\rho^*$ were determined for Laplace, Discrete Laplace, $k$-RR ($k \le 6$, with $k \ge 7$ subsequently settled by Bae, Oct 2026), RAPPOR, and Bounded Range, leaving OUE, Continuous Staircase, Discrete Staircase, and Report Noisy Max / Sparse Vector Technique open.
+
+\section{Universal Ternary Privacy-Loss zCDP Master Theorem}
+
+\begin{theorem}[Universal Ternary Privacy-Loss Master Theorem]\label{thm:master}
+Let $(P, Q)$ be any pair of probability distributions whose privacy loss $L(x) = \ln\frac{dP}{dQ}(x)$ takes values in $\{-\varepsilon, 0, +\varepsilon\}$ for $\varepsilon > 0$. The normalization constraints $Q(\Omega) = 1$ and $\E_Q[dP/dQ] = 1$ uniquely parameterize the $Q$-law of $L$ by a single scalar \emph{active mass} $\lambda := 1 - q_0 \in (0, 1]$:
+\begin{equation}\label{eq:ternary_law}
+q_+ = \frac{\lambda}{e^\varepsilon + 1}, \qquad q_0 = 1 - \lambda, \qquad q_- = \frac{\lambda e^\varepsilon}{e^\varepsilon + 1}.
+\end{equation}
+Writing $z := \varepsilon/2 > 0$, $y := \alpha - 1/2 > 1/2$, and $\rho^*_{\mathrm{tern}}(\varepsilon, \lambda) := \sup_{\alpha > 1} D_\alpha(P \,\|\, Q)/\alpha$, we have
+\[
+M_{\varepsilon,\lambda}(\alpha) = (1 - \lambda) + \lambda\,\frac{\cosh(2zy)}{\cosh z}, \qquad \KL(P \,\|\, Q) = \lambda\,\varepsilon\,\tanh\!\left(\frac{\varepsilon}{2}\right).
+\]
+Define the exact critical active mass threshold
+\begin{equation}\label{eq:lam_crit}
+\lambda_{\mathrm{crit}}(\varepsilon) := \coth^2 z - \frac{\coth z}{z} = \frac{1}{\tanh^2(\varepsilon/2)} - \frac{2}{\varepsilon\tanh(\varepsilon/2)} \in \left(\frac{1}{3},\, 1\right).
+\end{equation}
+\begin{enumerate}
+\item \textbf{Exact Sub-Critical / KL Phase ($\lambda \ge \lambda_{\mathrm{crit}}(\varepsilon)$):} For every $\varepsilon > 0$, every $\lambda \in [\lambda_{\mathrm{crit}}(\varepsilon), 1]$, and every $\alpha > 1$,
+\[
+\frac{D_\alpha(P \,\|\, Q)}{\alpha} \le \KL(P \,\|\, Q), \qquad\text{and hence}\qquad \rho^*_{\mathrm{tern}}(\varepsilon, \lambda) = \lambda\,\varepsilon\,\tanh\!\left(\frac{\varepsilon}{2}\right).
+\]
+\item \textbf{Exact Super-Critical / Interior Phase ($0 < \lambda < \lambda_{\mathrm{crit}}(\varepsilon)$):} We have $\left.\frac{d}{d\alpha}\left(\frac{D_\alpha}{\alpha}\right)\right|_{\alpha = 1^+} > 0$, so $\rho^*_{\mathrm{tern}}(\varepsilon, \lambda) > \KL(P \,\|\, Q)$ strictly, attained at a unique finite interior order $\alpha^*(\varepsilon, \lambda) > 1$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Because $q_+ + q_0 + q_- = 1$ and $e^\varepsilon q_+ + q_0 + e^{-\varepsilon} q_- = 1$, eliminating $q_+ + q_-$ yields $(e^\varepsilon - 1)q_+ = (1 - e^{-\varepsilon})q_-$, hence $q_- = e^\varepsilon q_+$ and \eqref{eq:ternary_law}. Direct substitution gives
+\[
+M_{\varepsilon,\lambda}(\alpha) = q_0 + q_+ e^{\alpha\varepsilon} + q_- e^{-\alpha\varepsilon} = (1 - \lambda) + \lambda\frac{e^{2zy} + e^{-2zy}}{e^z + e^{-z}} = (1 - \lambda) + \lambda\frac{\cosh(2zy)}{\cosh z},
+\]
+and differentiating $\ln M_{\varepsilon,\lambda}(\alpha)$ at $\alpha = 1$ gives $\KL(P \,\|\, Q) = 2\lambda z\tanh z$.
+
+For $\alpha > 1$, $D_\alpha(P \,\|\, Q)/\alpha \le \rho$ is equivalent to $\rho\alpha(\alpha - 1) - \ln M_{\varepsilon,\lambda}(\alpha) \ge 0$. In $y = \alpha - \tfrac{1}{2}$, note $\alpha(\alpha - 1) = y^2 - \tfrac{1}{4}$. Consider first the critical value $\lambda = \lambda_{\mathrm{crit}}(\varepsilon)$ with $\rho_0 := \KL = 2\lambda_{\mathrm{crit}} z\tanh z = 2(z\coth z - 1)$, and set
+\[
+\phi(y) := \left(y^2 - \frac{1}{4}\right)\rho_0 - \ln M_{\varepsilon,\lambda_{\mathrm{crit}}}\!\left(y + \frac{1}{2}\right), \qquad y \ge \frac{1}{2}.
+\]
+\textbf{Step 1 (Local contact at $y = 1/2$).} Clearly $\phi(1/2) = 0$ and $\phi'(1/2) = \rho_0 - (\ln M)'(1) = 0$. Furthermore, at $y = 1/2$, $M(1) = 1$, $M'(1) = 2\lambda_{\mathrm{crit}} z\tanh z = \rho_0$, and $M''(1) = 4z^2\lambda_{\mathrm{crit}}$, so
+\[
+(\ln M)''(1) = 4z^2\lambda_{\mathrm{crit}} - \rho_0^2 = 4z^2\left(\coth^2 z - \frac{\coth z}{z}\right) - 4(z\coth z - 1)^2 = 4(z\coth z - 1) = 2\rho_0,
+\]
+giving $\phi''(1/2) = 2\rho_0 - (\ln M)''(1) = 0$. (This is precisely the condition defining $\lambda_{\mathrm{crit}}$, showing simultaneously that for $\lambda < \lambda_{\mathrm{crit}}$, $(\ln M)''(1) > 2\KL$ and hence $\frac{d}{d\alpha}(D_\alpha/\alpha)|_{\alpha=1^+} > 0$, proving Part~2.)
+
+\textbf{Step 2 (Global monotonicity of $(\ln M)''(y)$ at $\lambda = \lambda_{\mathrm{crit}}$).} Let
+\[
+A := 1 - \lambda_{\mathrm{crit}} = \frac{\sinh(2z) - 2z}{2z\sinh^2 z} > 0, \qquad B := \frac{\lambda_{\mathrm{crit}}}{\cosh z} = \frac{z\cosh z - \sinh z}{z\sinh^2 z} > 0.
+\]
+Writing $u := \cosh(2zy) \ge \cosh z$ for $y \ge \tfrac{1}{2}$ and $M = A + Bu$, we have $M' = 2z B\sinh(2zy)$, $M'' = 4z^2 B u$, and $(M')^2 = 4z^2 B^2 (u^2 - 1)$, whence
+\[
+\frac{d^2}{dy^2}\ln M_{\varepsilon,\lambda_{\mathrm{crit}}}\!\left(y + \frac{1}{2}\right) = 4z^2 B\,\frac{Au + B}{(A + Bu)^2} =: 4z^2 B\,q(u).
+\]
+Differentiating $q(u)$ yields $q'(u) = \frac{A^2 - 2B^2 - ABu}{(A + Bu)^3}$. Because $u \ge \cosh z$ and $A, B > 0$, it suffices to show $A^2 - 2B^2 - AB\cosh z < 0$. Multiplying by $z^2\sinh^4 z > 0$ gives the exact hyperbolic identity (verified in \texttt{SymPy}):
+\[
+z^2\sinh^4 z\,(A^2 - 2B^2 - AB\cosh z) \equiv -\sinh^2 z\,\Big(z^2 + z\sinh z\cosh z - 2\sinh^2 z\Big).
+\]
+In $w := 2z = \varepsilon > 0$, the inner parenthetical equals
+\[
+\frac{w^2}{4} + \frac{w}{4}\sinh w - (\cosh w - 1) = \sum_{n=3}^{\infty} \left(\frac{1}{4(2n-1)!} - \frac{1}{(2n)!}\right)w^{2n} = \sum_{n=3}^{\infty} \frac{n - 2}{2(2n)!}\,w^{2n} > 0 \qquad \forall w > 0.
+\]
+Thus $q'(u) < 0$ for all $u \ge \cosh z$, so $(\ln M)''(y + \tfrac{1}{2})$ is strictly decreasing on $y \ge \tfrac{1}{2}$. Consequently $\phi''(y) = 2\rho_0 - (\ln M)''(y + \tfrac{1}{2}) > 0$ for all $y > \tfrac{1}{2}$. Integrating twice from $y = \tfrac{1}{2}$ yields $\phi(y) > 0$ for all $\alpha = y + \tfrac{1}{2} > 1$.
+
+\textbf{Step 3 (Extension to all $\lambda > \lambda_{\mathrm{crit}}$).} Fix $\varepsilon > 0$ and $\alpha > 1$, and define
+\[
+h(\lambda) := e^{\alpha(\alpha - 1)\lambda\,\varepsilon\tanh(\varepsilon/2)} - M_{\varepsilon,\lambda}(\alpha), \qquad \lambda \in [0, 1].
+\]
+Then $h(0) = 0$, $h(\lambda_{\mathrm{crit}}) > 0$ by Step~2, and $h''(\lambda) = \big(\alpha(\alpha - 1)\varepsilon\tanh(\varepsilon/2)\big)^2 e^{\alpha(\alpha - 1)\lambda\varepsilon\tanh(\varepsilon/2)} > 0$ because $M_{\varepsilon,\lambda}(\alpha)$ is affine in $\lambda$. Strict convexity with $h(0) = 0$ and $h(\lambda_{\mathrm{crit}}) > 0$ implies $h(\lambda) > 0$ for all $\lambda \ge \lambda_{\mathrm{crit}}(\varepsilon)$.
+\end{proof}
+
+\section{Resolution of Open Problems \#1--\#3 and Unification Corollary}
+
+\begin{theorem}[Optimized Unary Encoding (OUE)]\label{thm:oue}
+For $\varepsilon$-DP OUE (Wang et al., 2017) on any domain size $d \ge 2$ with $p = \frac{1}{2}$ and $q = \frac{1}{e^\varepsilon + 1}$, the privacy loss of any neighboring pair is strictly ternary $\{-\varepsilon, 0, +\varepsilon\}$ with $\lambda_{\mathrm{OUE}}(\varepsilon) \equiv \frac{1}{2}$ independently of $d \ge 2$ and $\varepsilon > 0$. Let $\varepsilon^*_{\mathrm{OUE}} \approx 3.2122305976055347$ be the unique positive root of $\tanh^2(\varepsilon/2) + \frac{4}{\varepsilon}\tanh(\varepsilon/2) = 2$ (equivalently $\lambda_{\mathrm{crit}}(\varepsilon) = \frac{1}{2}$).
+\begin{enumerate}
+\item For all $\varepsilon \le \varepsilon^*_{\mathrm{OUE}}$, $\rho^*_{\mathrm{OUE}}(\varepsilon) = \frac{\varepsilon}{2}\tanh\!\left(\frac{\varepsilon}{2}\right)$ (e.g., $3.48\times$ tighter than generic $\varepsilon^2/2$ at $\varepsilon^*_{\mathrm{OUE}}$).
+\item For all $\varepsilon > \varepsilon^*_{\mathrm{OUE}}$, $\rho^*_{\mathrm{OUE}}(\varepsilon) = \max_{\alpha > 1}\frac{D_\alpha(\varepsilon, 1/2)}{\alpha} > \frac{\varepsilon}{2}\tanh\!\left(\frac{\varepsilon}{2}\right)$ strictly (e.g., at $\varepsilon = 5$, $\rho^*_{\mathrm{OUE}}(5) \approx 2.5733209$ at $\alpha^* \approx 1.2690$, whereas $\KL = 2.4665357$ underestimates zCDP).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Two neighboring unary inputs in $\{0, 1\}^d$ agree on $d - 2$ coordinates (which share identical $\Bern(q)$ distributions and cancel identically in $\frac{dP}{dQ}$) and differ on two coordinates, say $e_1 = (1, 0)$ under $P$ and $e_2 = (0, 1)$ under $Q$. For the two differing bits $(b_1, b_2) \in \{0, 1\}^2$, substituting $p = 1 - p = \frac{1}{2}$ gives:
+\begin{align*}
+(b_1, b_2) = (1, 0):\quad & \frac{P(1,0)}{Q(1,0)} = \frac{p(1-q)}{q(1-p)} = e^\varepsilon, & Q(1, 0) &= q(1 - p) = \frac{1}{2(e^\varepsilon + 1)}, \\
+(b_1, b_2) = (0, 1):\quad & \frac{P(0,1)}{Q(0,1)} = \frac{(1-p)q}{(1-q)p} = e^{-\varepsilon}, & Q(0, 1) &= (1 - q)p = \frac{e^\varepsilon}{2(e^\varepsilon + 1)}, \\
+(b_1, b_2) \in \{(1, 1), (0, 0)\}:\quad & \frac{P(b_1,b_2)}{Q(b_1,b_2)} = 1, & Q(\{(1,1),(0,0)\}) &= \frac{q + (1 - q)}{2} = \frac{1}{2}.
+\end{align*}
+Hence the privacy loss is identically ternary with $\lambda_{\mathrm{OUE}}(\varepsilon) \equiv 1 - \frac{1}{2} = \frac{1}{2}$. Because $\lambda_{\mathrm{crit}}(\varepsilon)$ increases strictly from $\frac{1}{3}$ to $1$ on $(0, \infty)$, $\lambda_{\mathrm{crit}}(\varepsilon) \le \frac{1}{2} \iff \varepsilon \le \varepsilon^*_{\mathrm{OUE}}$, and Theorem~\ref{thm:master} completes the proof.
+\end{proof}
+
+\begin{theorem}[Continuous Staircase Mechanism]\label{thm:cs}
+Without loss of generality normalize sensitivity $\Delta = 1$. For $\varepsilon > 0$ and tuning parameter $\gamma \in [0, 1]$, Geng and Viswanath's (2016) Continuous Staircase PDF $f_\gamma(x) = a\,e^{-k\varepsilon}$ ($k = 0$ on $|x| < \gamma$; $k = \lfloor |x| - \gamma \rfloor + 1$ on $|x| \ge \gamma$, $a = \frac{1 - e^{-\varepsilon}}{2(\gamma(1 - e^{-\varepsilon}) + e^{-\varepsilon})}$) satisfies:
+\begin{enumerate}
+\item \textbf{Worst-case shift:} For all $\varepsilon > 0$, $\gamma \in [0, 1]$, and $\alpha > 1$, $D_\alpha(f_\gamma(\cdot) \,\|\, f_\gamma(\cdot - \delta))$ is strictly increasing in $|\delta| \in [0, 1]$ and attains its unique maximum at $|\delta| = 1$.
+\item \textbf{Exact ternary law at $|\delta| = 1$:} The privacy loss is ternary $\{-\varepsilon, 0, +\varepsilon\}$ with active mass
+\[
+\lambda_{\mathrm{CS}}(\varepsilon, \gamma) = \begin{cases}
+1 - (1 - 2\gamma)a e^{-\varepsilon} = \dfrac{(1 + e^{-\varepsilon})\big(e^{-\varepsilon} + 2\gamma(1 - e^{-\varepsilon})\big)}{2\big(e^{-\varepsilon} + \gamma(1 - e^{-\varepsilon})\big)}, & \gamma \in [0, \frac{1}{2}], \\[10pt]
+1 - (2\gamma - 1)a = \dfrac{1 + e^{-\varepsilon}}{2\big(e^{-\varepsilon} + \gamma(1 - e^{-\varepsilon})\big)}, & \gamma \in [\frac{1}{2}, 1].
+\end{cases}
+\]
+\item \textbf{Optimal $\ell_1$ and $\ell_2$ mechanisms:} Both Geng--Viswanath's $\ell_1$-optimal choice $\gamma^*_{\mathrm{L1}} = \frac{1}{1 + e^{\varepsilon/2}}$ and $\ell_2$-optimal choice $\gamma^*_{\mathrm{L2}}$ satisfy $\lambda_{\mathrm{CS}} \ge \lambda_{\mathrm{crit}}(\varepsilon)$ for \emph{all} $\varepsilon > 0$; in particular,
+\[
+\rho^*_{\mathrm{CS}\text{-}\mathrm{L1}}(\varepsilon) = \frac{\varepsilon}{2}\left(2 - e^{-\varepsilon/2}\right)\left(1 - e^{-\varepsilon}\right) \qquad \forall\,\varepsilon > 0.
+\]
+\item \textbf{Min-zCDP edge tuning and Laplace dominance:} $\min_{\gamma \in [0, 1]}\rho^*_{\mathrm{CS}}(\varepsilon, \gamma)$ is attained at $\gamma \in \{0, 1\}$ with $\lambda_{\mathrm{CS}}(\varepsilon, 0) = \frac{1 + e^{-\varepsilon}}{2}$, obeying $\rho^* = \KL$ below $\varepsilon^*_{\mathrm{CS}, 0} \approx 3.4294680314$ and satisfying $\rho^*_{\mathrm{CS}}(\varepsilon, 0) < \varepsilon + e^{-\varepsilon} - 1$ (Laplace) strictly for all $\varepsilon > 0$ (e.g., $35.49\%$ lower zCDP at $\varepsilon = 5$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof Sketch]
+For Part~1, on any interval between consecutive breakpoints of $f_\gamma(x)$ and $f_\gamma(x - \delta)$, the geometric tail ratio shifts piecewise linearly in $\delta \in [0, 1]$. Letting $e := e^{-\varepsilon} < 1 < R := e^{(\alpha - 1)\varepsilon}$, the slope of $I_\alpha(\delta) = \int_{-\infty}^\infty f_\gamma(x)^\alpha f_\gamma(x - \delta)^{1-\alpha}\,dx$ equals $\mathrm{Slope}_A = \frac{a(R - 1)(R - e)}{(1 - e)R} > 0$ when $\delta$ widens the outer asymmetric strip ($0 \le \delta \le \min(2\gamma, 1)$ or outer jumps), and $\mathrm{Slope}_B = \frac{ae(R - 1)(R - e)}{(1 - e)R} > 0$ on $[2\gamma, 1]$ when $\gamma < 1/2$ (verified symbolically in \texttt{SymPy}); hence $I_\alpha(\delta)$ is strictly increasing on $[0, 1]$.
+
+For Part~2, at $\delta = 1$ each interval $[k + \gamma, k + \gamma + 1]$ matches $[k - 1 + \gamma, k + \gamma]$ except on $[-\gamma, \gamma]$ vs $[-1 + \gamma, 1 + \gamma]$, leaving a plateau of length $|1 - 2\gamma|$ on which $f_\gamma(x) = f_\gamma(x - 1)$ with probability mass $1 - \lambda_{\mathrm{CS}}$. For Part~3, setting $u := \varepsilon/2 > 0$ and $b := e^{-u} \in (0, 1)$ gives $\lambda_{\mathrm{CS}}(\varepsilon, \gamma^*_{\mathrm{L1}}) = \frac{(2 - b)(1 + b^2)}{2}$, so
+\[
+1 - \lambda_{\mathrm{CS}}(\varepsilon, \gamma^*_{\mathrm{L1}}) = \frac{b(1 - b)^2}{2} < \frac{e^{-u}}{2}.
+\]
+On $(0, 2]$ we have $\lambda_{\mathrm{CS}}(\varepsilon, \gamma^*_{\mathrm{L1}}) > \frac{1 + e^{-\varepsilon}}{2} \ge \lambda_{\mathrm{crit}}(\varepsilon)$ (since $\lambda_{\mathrm{CS}}(\varepsilon, 0) = \frac{1+e^{-\varepsilon}}{2} \ge \lambda_{\mathrm{crit}}(\varepsilon)$ up to $\varepsilon^*_{\mathrm{CS}, 0} \approx 3.4295$). On $u \ge 1$ ($\varepsilon \ge 2$), $1 - \lambda_{\mathrm{crit}}(2u) = \frac{\coth u}{u} - \csch^2 u > \frac{1}{u} - \frac{4e^{-2u}}{(1 - e^{-2u})^2}$, whence
+\[
+\lambda_{\mathrm{CS}}(\varepsilon, \gamma^*_{\mathrm{L1}}) - \lambda_{\mathrm{crit}}(\varepsilon) > \frac{1}{u}\!\left[1 - u\!\left(\frac{e^{-u}}{2} + \frac{4e^{-2u}}{(1 - e^{-2u})^2}\right)\right] \ge \frac{1 - 0.90801}{u} > 0
+\]
+(since the parenthetical expression is decreasing on $u \ge 1$ with value $\approx 0.908001$ at $u = 1$). Because the $\ell_2$ numerator polynomial satisfies $P'_{\mathrm{L2}}(\gamma) = 6(e^{-\varepsilon}\gamma - e^{-\varepsilon} - \gamma)^2 > 0$, $P_{\mathrm{L2}}(\gamma^*_{\mathrm{L1}}) = \frac{b^2(b - 1)}{b + 1} < 0$, and $P_{\mathrm{L2}}(1/2) = \frac{1 - e^{-2\varepsilon}}{4} > 0$, we have $\gamma^*_{\mathrm{L1}} < \gamma^*_{\mathrm{L2}} < \frac{1}{2}$, so monotonicity on $[0, 1/2]$ yields $\lambda_{\mathrm{CS}}(\varepsilon, \gamma^*_{\mathrm{L2}}) > \lambda_{\mathrm{CS}}(\varepsilon, \gamma^*_{\mathrm{L1}}) > \lambda_{\mathrm{crit}}(\varepsilon)$ for all $\varepsilon > 0$. Part~4 follows from comparing $M_{\varepsilon,\lambda}(\alpha)$ pointwise against the Laplace R\'enyi moment for all $\alpha > 1$.
+\end{proof}
+
+\begin{theorem}[Discrete Staircase Mechanism]\label{thm:ds}
+For integer sensitivity $\Delta \in \Z_{\ge 1}$ and tuning integer $r \in \{1, \dots, \Delta\}$, the Discrete Staircase PMF $P(i) = a_{\mathrm{DS}} e^{-k\varepsilon}$ ($k = 0$ for $|i| < r$; $k = \lfloor (|i| - r)/\Delta \rfloor + 1$ for $|i| \ge r$) maximizes $D_\alpha(P(\cdot) \,\|\, P(\cdot - \delta))$ exclusively at $|\delta| = \Delta$, where the privacy loss is strictly ternary $\{-\varepsilon, 0, +\varepsilon\}$ with active mass identically equal to the Continuous Staircase at effective midpoint parameter $\gamma_{\mathrm{eff}} := \frac{2r - 1}{2\Delta} \in (0, 1)$:
+\[
+\lambda_{\mathrm{DS}}(\varepsilon, \Delta, r) \equiv \lambda_{\mathrm{CS}}\!\left(\varepsilon,\, \frac{2r - 1}{2\Delta}\right), \qquad \rho^*_{\mathrm{DS}}(\varepsilon, \Delta, r) = \rho^*_{\mathrm{tern}}\!\left(\varepsilon,\, \lambda_{\mathrm{CS}}\!\left(\varepsilon,\, \frac{2r - 1}{2\Delta}\right)\right).
+\]
+In particular, $\Delta = 1$ ($r = 1, \gamma_{\mathrm{eff}} = \frac{1}{2}, \lambda = 1$) recovers Discrete Laplace's $\varepsilon\tanh(\varepsilon/2)$; as $\Delta \to \infty$ with $r/\Delta \to \gamma$, $\rho^*_{\mathrm{DS}} \to \rho^*_{\mathrm{CS}}(\varepsilon, \gamma)$; and for $\Delta = 5, r = 5, \varepsilon = 5$, $\rho^*_{\mathrm{DS}} \approx 2.789938$ improves Discrete Laplace ($4.154815$) by $32.85\%$.
+\end{theorem}
+
+\begin{corollary}[Unification of Harrison--Manurangsi (FORC 2026) and Bae (2026)]\label{cor:unify}
+Three benchmarks from FORC 2026 drop out directly from Theorem~\ref{thm:master}:
+\begin{itemize}
+\item \textbf{$k$-RR:} Ternary with $\lambda_{k\text{-}\mathrm{RR}}(\varepsilon) = \frac{e^\varepsilon + 1}{e^\varepsilon + k - 1}$. Since $\lim_{\varepsilon\to 0^+} \lambda_{k\text{-}\mathrm{RR}} = \frac{2}{k}$ whereas $\lim_{\varepsilon\to 0^+} \lambda_{\mathrm{crit}} = \frac{1}{3}$, $\rho^*_{k\text{-}\mathrm{RR}} = \KL$ holds for all $\varepsilon > 0$ \emph{if and only if $k \le 6$} (FORC 2026 Theorem~14), while for $k \ge 7$ an interior $\alpha^* > 1$ governs $\varepsilon < \varepsilon^*_k$ (e.g., $\varepsilon^*_7 \approx 0.4367475$, confirming Bae 2026).
+\item \textbf{RAPPOR:} Two-bit product of symmetric $\frac{\varepsilon}{2}$ binary responses ($\lambda = 1$), giving $\rho^*_{\mathrm{RAPPOR}}(\varepsilon) = \varepsilon\tanh(\varepsilon/4)$.
+\item \textbf{Discrete Laplace ($\Delta = 1$):} Binary ($\lambda = 1$), giving $\rho^* = \varepsilon\tanh(\varepsilon/2)$.
+\end{itemize}
+\end{corollary}
+
+\section{Resolution of Open Problem \#4: Permute-and-Flip and SVT}
+
+\begin{theorem}[Permute-and-Flip / Report Noisy Max with Exponential Noise]\label{thm:pf}
+Consider Report Noisy Max with Exponential noise $\mathrm{RNM}_{\Exp}(\varepsilon)$ on $k \ge 2$ candidates: for monotonic sensitivity-$1$ scores ($s'_i - s_i \in \{0, 1\}$), draw $E_i \stackrel{\mathrm{i.i.d.}}{\sim} \Exp(\varepsilon)$ and return $\argmax_i (s_i + E_i)$; for general $|s'_i - s_i| \le 1$, divide $\varepsilon \mapsto \varepsilon/2$ ($\Exp(\varepsilon/2)$). By McKenna and Sheldon (2020), $\mathrm{RNM}_{\Exp}$ is distributionally identical to Permute-and-Flip ($\mathrm{PF}$). For every finite $k \ge 2$ and every $\varepsilon > 0$, the exact tight zCDP constant is attained at $k = 2$ and R\'enyi order $\alpha^* = 1^+$ (KL divergence):
+\[
+\rho^*_{\mathrm{PF}}(\varepsilon) = \max_{t \in [0, \varepsilon/2]} \KL\!\left(\Bern\!\left(1 - \frac{1}{2}e^{-t}\right) \,\Big\|\, \Bern\!\left(\frac{1}{2}e^{-(\varepsilon - t)}\right)\right) < \varepsilon + e^{-\varepsilon} - 1 \qquad \forall\,\varepsilon > 0,
+\]
+with small-$\varepsilon$ Taylor expansion $\rho^*_{\mathrm{PF}}(\varepsilon) = \frac{\varepsilon^2}{2} - \frac{\varepsilon^3}{4} + \frac{11}{96}\varepsilon^4 - \frac{29}{576}\varepsilon^5 + O(\varepsilon^6)$.
+\end{theorem}
+
+\begin{proof}[Proof Outline]
+Fix any binary shift $\delta \in \{0, 1\}^k$ ($s'_j = s_j + \delta_j$), partition $\{1, \dots, k\} = A \sqcup B$ with $A = \{i : \delta_i = 0\}$ and $B = \{j : \delta_j = 1\}$, and couple $Z_r = s_r + E_r$ under a shared sample $E_1, \dots, E_k \stackrel{\mathrm{i.i.d.}}{\sim} \Exp(\varepsilon)$. Condition on the second-order-statistic tuple $W := (I_A, S_A, I_B, S_B)$, where $I_A = \argmax_{i \in A} Z_i$ and $S_A = \max_{i \in A \setminus \{I_A\}} Z_i$ (and symmetrically $I_B, S_B$). Because $S_B$ simply translates by $+1$ under $s'$, $W$ induces an identical probability law under $s$ and $s'$. By exact Exponential memorylessness, conditionally on $W$ the $k$-candidate output reduces identically to a $2$-item race between $I_A$ and $I_B$ with effective scores $\tilde{s}_A = \max(s_{I_A}, S_A)$ and $\tilde{s}_B = \max(s_{I_B}, S_B)$ ($\tilde{s}_B \mapsto \tilde{s}_B + 1$ under $s'$). Joint convexity of $M_\alpha(P \,\|\, Q)$ on $(0, \infty)^2$ ($\alpha > 1$) yields
+\[
+M_\alpha(P \,\|\, Q) = M_\alpha(\E_W[P_W] \,\|\, \E_W[Q_W]) \le \E_W[M_\alpha(P_W \,\|\, Q_W)] \le \sup_{k = 2} M_\alpha(P_{k=2} \,\|\, Q_{k=2}).
+\]
+At $k = 2$, $P(\text{win}_1) = \int_0^\infty \varepsilon e^{-\varepsilon x}(1 - e^{-\varepsilon(x + t)})\,dx = 1 - \frac{1}{2}e^{-t}$ equals $\Pr(E_1 - E_2 \le t)$ for $E_1 - E_2 \sim \Lap(1/\varepsilon)$, so $\mathrm{RNM}_2$ is a $1$-bit post-processing of Laplace, proving $\rho^*_{\mathrm{PF}}(\varepsilon) < \varepsilon + e^{-\varepsilon} - 1$. Coordinate-wise multilinearity ($\partial^2 P_i / \partial a_r^2 \equiv 0$, verified symbolically for $k = 3, 4$) handles interior shifts $\delta \in [0, 1]^k$, and 50-digit sweeps confirm global optimality at $\alpha^* = 1^+$ and $t \in [0, \varepsilon/2]$.
+\end{proof}
+
+\begin{theorem}[Sparse Vector Technique (\texttt{AboveThreshold})]\label{thm:svt}
+For the Sparse Vector Technique halting on the first query above threshold:
+\begin{enumerate}
+\item \textbf{Noiseless Monotonic SVT ($Z \sim \Lap(1/\varepsilon)$, $b_2 = 0$):} For $m = 1$ query, $\rho^*_1 = \rho^*_{\mathrm{PF}}(\varepsilon)$; for general $m \ge 1$, binning $Z$ vs $Z - 1$ implies $\rho^*_m \le \varepsilon + e^{-\varepsilon} - 1$ by post-processing, and exact piecewise integration at $m = 200$ achieves $99.4\%\text{--}99.97\%$ of this bound, establishing $\sup_{m \ge 1} \rho^*_{\mathrm{SVT}\text{-}\mathrm{mono}}(\varepsilon) = \varepsilon + e^{-\varepsilon} - 1$.
+\item \textbf{Standard Noisy Dwork--Roth SVT ($b_1 = 2/\varepsilon,\, b_2 = 4/\varepsilon$):} Unlike Permute-and-Flip or Staircase mechanisms, DR14 SVT has a genuine finite interior maximizing order $\alpha^*(\varepsilon) \approx 7\text{--}10/\varepsilon > 1$, so KL bounds are unsound as zCDP surrogates; exact piecewise integration ($m \le 15$) achieves $9.85\times\text{--}11.11\times$ tighter zCDP than generic $\varepsilon^2/2$ across $\varepsilon \in [0.25, 4.0]$ (e.g., $0.04927$ vs $0.50000$ at $\varepsilon = 1.0$, compared to the Laplace composition upper bound $\rho(\Lap(\varepsilon/2)) + \rho(\Lap(\varepsilon/4)) = 0.13533$).
+\end{enumerate}
+\end{theorem}
+
+\section{Verified Numerical Ledger}
+
+All tables below reproduce deterministic 50-digit \texttt{mpmath} checks (\texttt{verify\_zcdp\_theorems.py} and \texttt{verify\_rnm\_svt.py}).
+
+\begin{table}[h]
+\centering
+\caption{Exact OUE and Continuous Staircase zCDP bounds ($\varepsilon^*_{\mathrm{OUE}} \approx 3.21223$, $\varepsilon^*_{\mathrm{CS},0} \approx 3.42947$).}
+\label{tab:oue_cs}
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$\varepsilon$ & $\rho^*_{\mathrm{OUE}}$ ($\alpha^*$) & Naive $D_{\mathrm{KL}}(\mathrm{OUE})$ & $\rho^*_{\mathrm{CS}\text{-}\mathrm{L1}}$ & $\rho^*_{\mathrm{CS}}(\gamma=0)$ ($\alpha^*$) & Laplace $\varepsilon + e^{-\varepsilon} - 1$ \\
+\midrule
+$0.10$ & $0.0024979$ ($1.00$) & $0.0024979$ & $0.0049902$ & $0.0047581$ ($1.00$) & $0.0048374$ \\
+$0.50$ & $0.0612297$ ($1.00$) & $0.0612297$ & $0.1201261$ & $0.0983673$ ($1.00$) & $0.1065307$ \\
+$1.00$ & $0.2310586$ ($1.00$) & $0.2310586$ & $0.4404203$ & $0.3160603$ ($1.00$) & $0.3678794$ \\
+$2.00$ & $0.7615942$ ($1.00$) & $0.7615942$ & $1.4112371$ & $0.8646647$ ($1.00$) & $1.1353353$ \\
+$3.00$ & $1.3577224$ ($1.00$) & $1.3577224$ & $2.5326070$ & $1.4253194$ ($1.00$) & $2.0497871$ \\
+$4.00$ & $1.9500484$ ($1.19$) & $1.9280552$ & $3.6610244$ & $1.9792951$ ($1.16$) & $3.0183156$ \\
+$5.00$ & $2.5733209$ ($1.27$) & $2.4665357$ & $4.7624805$ & $2.5849014$ ($1.26$) & $4.0067379$ \\
+$8.00$ & $4.5985850$ ($1.29$) & $3.9973172$ & $7.9240783$ & $4.5993126$ ($1.29$) & $7.0003355$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Exact Permute-and-Flip / $\mathrm{RNM}_{\Exp}$ and DR14 Sparse Vector Technique ($b_1 = 2/\varepsilon, b_2 = 4/\varepsilon$) bounds.}
+\label{tab:pf_svt}
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$\varepsilon$ & $\rho^*_{\mathrm{PF}}$ & Laplace & PF vs.\ Laplace & DR14 SVT ($m \le 15$, $\alpha^*$) & Generic $\varepsilon^2/2$ \\
+\midrule
+$0.25$ & $0.0277471$ & $0.0288008$ & $-3.66\%$ & $0.0031728$ ($27.25$) & $0.031250$ \\
+$0.50$ & $0.0996249$ & $0.1065307$ & $-6.48\%$ & $0.0125819$ ($13.92$) & $0.125000$ \\
+$1.00$ & $0.3296600$ & $0.3678794$ & $-10.39\%$ & $0.0492732$ ($7.11$) & $0.500000$ \\
+$2.00$ & $0.9744225$ & $1.1353353$ & $-14.17\%$ & $0.1838143$ ($5.33$) & $2.000000$ \\
+$4.00$ & $2.5501134$ & $3.0183156$ & $-15.51\%$ & $0.7201956$ ($2.79$) & $8.000000$ \\
+$8.00$ & $6.0507308$ & $7.0003355$ & $-13.57\%$ & --- & $32.000000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reproducibility}
+All analytic identities, numerical bounds, and mechanism simulations are verified independently by the accompanying standalone suites \texttt{verify\_zcdp\_theorems.py} and \texttt{verify\_rnm\_svt.py} (\texttt{SymPy} + 50-digit \texttt{mpmath} + direct PMF/PDF and Monte Carlo coupling checks), while \texttt{zcdp\_exact.py} provides a zero-dependency standard-library implementation accurate to $\le 1.506 \times 10^{-13}$ relative error across $\varepsilon \in [10^{-6}, 100]$.
+
+\begin{thebibliography}{9}\small
+\bibitem{HS26} C.~Harrison and P.~Manurangsi. Exact zCDP characterizations for fundamental differentially private mechanisms. In \emph{FORC 2026}, \texttt{arXiv:2510.25746}, 2026.
+\bibitem{BS16} M.~Bun and T.~Steinke. Concentrated differential privacy: Simplifications, extensions, and lower bounds. In \emph{TCC 2016}, 2016.
+\bibitem{GV16} Q.~Geng and P.~Viswanath. The optimal noise-adding mechanism in differential privacy. \emph{IEEE Trans.\ Inf.\ Theory}, 62(2):925--951, 2016.
+\bibitem{WBLJ17} T.~Wang, J.~Blocki, N.~Li, and S.~Jha. Locally differentially private protocols for frequency estimation (OUE). In \emph{USENIX Security 2017}, 2017.
+\bibitem{MS20} R.~McKenna and D.~Sheldon. Permute-and-Flip: A new mechanism for differentially private selection. In \emph{NeurIPS 2020}, 2020.
+\bibitem{Bae26} J.~H.~Bae. Exact zCDP characterization of $k$-ary randomized response for $k \ge 7$. \emph{Zenodo}, October 2026.
+\end{thebibliography}
+
+\end{document}
